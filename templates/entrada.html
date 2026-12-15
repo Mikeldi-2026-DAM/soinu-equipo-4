@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ entrada.nombre }}{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <p><a href="/">← Volver</a></p>
+    <div class="panel">
+        <h1>{{ entrada.nombre }}</h1>
+        <p>{{ entrada.descripcion }}</p>
+        <p class="precio">{{ entrada.precio }} €</p>
+        <ul class="datos">
+            <li>Válida del {{ entrada.fecha_inicio }} al {{ entrada.fecha_fin }}</li>
+            <li>Zonas de acceso: {{ entrada.zonas_acceso }}</li>
+            <li>Máximo por compra: {{ entrada.max_por_compra }}</li>
+            <li>Plazas libres: {{ entrada.plazas_libres }}</li>
+        </ul>
+        {% if entrada.estado == "agotado" %}
+            <p class="error">Agotada</p>
+        {% else %}
+            <a class="boton" href="/entradas/{{ entrada.id }}/comprar">Comprar</a>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

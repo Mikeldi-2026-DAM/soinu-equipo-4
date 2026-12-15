@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block titulo %}Error {{ codigo }}{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <div class="panel centrado">
+        <h1>{{ codigo }}</h1>
+        <p class="error">{{ mensaje }}</p>
+        <p><a class="boton" href="/">Volver al inicio</a></p>
+    </div>
+</main>
+{% endblock %}
