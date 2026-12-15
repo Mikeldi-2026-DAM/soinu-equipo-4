@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -27,6 +27,10 @@ def buscar_tipo(tipo_id):
     return next((e for e in ENTRADAS if e["id"] == tipo_id), None)
 
 
+def buscar_compra(compra_id):
+    return next((c for c in COMPRAS if c["id"] == compra_id), None)
+
+
 def siguiente_id(compras):
     return max((c["id"] for c in compras), default=0) + 1
 
@@ -39,13 +43,17 @@ def estado_entrada(entrada):
     return "agotado" if plazas_libres(entrada) <= 0 else "disponible"
 
 
+def con_plazas(entrada):
+    return {**entrada, "plazas_libres": plazas_libres(entrada), "estado": estado_entrada(entrada)}
+
+
 def calcular_total(entrada, cantidad):
     return round(entrada["precio"] * cantidad, 2)
 
 
 class CompraNueva(BaseModel):
     tipo_id: int = Field(ge=1)
-    dia: date | None = None
+    fecha: date | None = None
     cantidad: int = Field(ge=1, le=6)
     nombre: str = Field(min_length=2, max_length=50)
     apellido: str = Field(min_length=2, max_length=50)
@@ -62,24 +70,60 @@ class CompraNueva(BaseModel):
         return v.strip().lower() if isinstance(v, str) else v
 
     @model_validator(mode="after")
-    def comprobar_tipo_y_dia(self):
+    def comprobar_tipo_y_fecha(self):
         entrada = buscar_tipo(self.tipo_id)
         if entrada is None:
             raise ValueError("Tipo de entrada no válido")
         if self.cantidad > entrada["max_por_compra"]:
             raise ValueError(f"Máximo {entrada['max_por_compra']} entradas por compra para este tipo")
         if entrada["nombre"] == "Day Pass":
-            if self.dia is None:
+            if self.fecha is None:
                 raise ValueError("Elige el día para el Day Pass")
-            if not date.fromisoformat(entrada["fecha_inicio"]) <= self.dia <= date.fromisoformat(entrada["fecha_fin"]):
+            if not date.fromisoformat(entrada["fecha_inicio"]) <= self.fecha <= date.fromisoformat(entrada["fecha_fin"]):
                 raise ValueError("El día elegido debe estar dentro del festival")
         return self
 
 
-@app.get("/api/entradas", response_class=HTMLResponse)
-def obtener_entradas(request: Request):
-    resultado = [{**e, "plazas_libres": plazas_libres(e), "estado": estado_entrada(e)} for e in ENTRADAS]
-    return templates.TemplateResponse(request, "entradas.html", {"entradas": resultado})
+@app.get("/api/entradas")
+def api_listar_entradas():
+    return [con_plazas(e) for e in ENTRADAS]
+
+
+@app.get("/api/entradas/{entrada_id}")
+def api_obtener_entrada(entrada_id: int):
+    entrada = buscar_tipo(entrada_id)
+    if entrada is None:
+        raise HTTPException(status_code=404, detail="Entrada no encontrada")
+    return con_plazas(entrada)
+
+
+@app.post("/api/compras", status_code=201)
+def api_crear_compra(datos: CompraNueva):
+    entrada = buscar_tipo(datos.tipo_id)
+    if datos.cantidad > plazas_libres(entrada):
+        raise HTTPException(status_code=409, detail="No quedan plazas suficientes")
+    compra = {
+        "id": siguiente_id(COMPRAS),
+        "tipo_id": entrada["id"],
+        "nombre_entrada": entrada["nombre"],
+        "fecha": datos.fecha.isoformat() if datos.fecha else None,
+        "cantidad": datos.cantidad,
+        "total": calcular_total(entrada, datos.cantidad),
+        "nombre": datos.nombre,
+        "apellido": datos.apellido,
+        "correo": datos.correo,
+        "fecha_compra": datetime.now().isoformat(timespec="seconds"),
+    }
+    COMPRAS.append(compra)
+    return compra
+
+
+@app.get("/api/compras/{compra_id}")
+def api_obtener_compra(compra_id: int):
+    compra = buscar_compra(compra_id)
+    if compra is None:
+        raise HTTPException(status_code=404, detail="Compra no encontrada")
+    return compra
 
 
 @app.get("/", response_class=HTMLResponse)
