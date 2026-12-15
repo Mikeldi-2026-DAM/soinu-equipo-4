@@ -1,22 +1,58 @@
-from typing_extensions import Literal
-from fastapi import FastAPI
 from datetime import date
-from fastapi import FastAPI, HTTPException
-from fastapi import FastAPI
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-app = FastAPI(title="Muro de SOINU EQUIPO 4")
+BASE_DIR = Path(__file__).resolve().parent
+
+app = FastAPI(title="SOINU Equipo 4")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+ENTRADAS = [
+    {"id": 1, "nombre": "Abono general", "descripcion": "Acceso a todos los días del festival.", "precio": 80.0, "plazas_totales": 500, "max_por_compra": 6, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General"},
+    {"id": 2, "nombre": "Day Pass", "descripcion": "Acceso a un único día del festival.", "precio": 35.0, "plazas_totales": 300, "max_por_compra": 6, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General"},
+    {"id": 3, "nombre": "VIP", "descripcion": "Acceso a todos los días con zona VIP y barra propia.", "precio": 150.0, "plazas_totales": 100, "max_por_compra": 4, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General y VIP"},
+    {"id": 4, "nombre": "Abono + parcela", "descripcion": "Abono general más parcela en la zona de acampada.", "precio": 110.0, "plazas_totales": 80, "max_por_compra": 4, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General y Acampada"},
+]
+
+COMPRAS = []
+
+
+def buscar_tipo(tipo_id):
+    return next((e for e in ENTRADAS if e["id"] == tipo_id), None)
+
+
+def siguiente_id(compras):
+    return max((c["id"] for c in compras), default=0) + 1
+
+
+def plazas_libres(entrada):
+    return entrada["plazas_totales"] - sum(c["cantidad"] for c in COMPRAS if c["tipo_id"] == entrada["id"])
+
+
+def estado_entrada(entrada):
+    return "agotado" if plazas_libres(entrada) <= 0 else "disponible"
+
+
+def calcular_total(entrada, cantidad):
+    return round(entrada["precio"] * cantidad, 2)
+
 
 class CompraNueva(BaseModel):
-    nombre_entrada: Literal["Abono general", "Day Pass", "VIP", "Abono + parcela"]
-    fecha: date | None = None
+    tipo_id: int = Field(ge=1)
+    dia: date | None = None
     cantidad: int = Field(ge=1, le=6)
     nombre: str = Field(min_length=2, max_length=50)
     apellido: str = Field(min_length=2, max_length=50)
     correo: str = Field(max_length=100, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-    @field_validator("nombre", "apellido", "correo", mode="before")
-    @classmethod        
+    @field_validator("nombre", "apellido", mode="before")
+    @classmethod
     def quitar_espacios(cls, v):
         return v.strip() if isinstance(v, str) else v
 
@@ -26,97 +62,31 @@ class CompraNueva(BaseModel):
         return v.strip().lower() if isinstance(v, str) else v
 
     @model_validator(mode="after")
-    def comprobar_fecha(self):
-        if self.nombre_entrada == "Day Pass":
-            entrada = buscar_entrada_por_nombre(self.nombre_entrada)
-            if entrada is None:
-                raise ValueError("Tipo de entrada no válido")
-            inicio = date.fromisoformat(entrada["fecha_inicio"])
-            fin = date.fromisoformat(entrada["fecha_fin"])
-            if self.fecha is None:
+    def comprobar_tipo_y_dia(self):
+        entrada = buscar_tipo(self.tipo_id)
+        if entrada is None:
+            raise ValueError("Tipo de entrada no válido")
+        if self.cantidad > entrada["max_por_compra"]:
+            raise ValueError(f"Máximo {entrada['max_por_compra']} entradas por compra para este tipo")
+        if entrada["nombre"] == "Day Pass":
+            if self.dia is None:
                 raise ValueError("Elige el día para el Day Pass")
-            if not inicio <= self.fecha <= fin:
+            if not date.fromisoformat(entrada["fecha_inicio"]) <= self.dia <= date.fromisoformat(entrada["fecha_fin"]):
                 raise ValueError("El día elegido debe estar dentro del festival")
         return self
 
 
-def buscar_entrada_por_nombre(nombre):
-    """Devuelve el tipo de entrada con ese nombre, o None si no existe."""
-    for entrada in ENTRADAS:
-        if entrada["nombre"] == nombre:
-            return entrada
-    return None
-
-def buscar_entrada_por_id(id):
-    for entrada in ENTRADAS:
-        if entrada["id"]==id:
-            return entrada
-    return None
+@app.get("/api/entradas", response_class=HTMLResponse)
+def obtener_entradas(request: Request):
+    resultado = [{**e, "plazas_libres": plazas_libres(e), "estado": estado_entrada(e)} for e in ENTRADAS]
+    return templates.TemplateResponse(request, "entradas.html", {"entradas": resultado})
 
 
-def buscar_compra_por_id(id):
-    for compra in COMPRAS:
-        if compra["id"]==id:
-            return compra
-    return None 
+@app.get("/", response_class=HTMLResponse)
+def inicio(request: Request):
+    return templates.TemplateResponse(request, "index.html")
 
 
-
-def siguiente_id(COMPRAS):
-    return max((m["id"] for m in COMPRAS), default=0) + 1
-
-def calcular_total(nombre_entrada, cantidad):
-    entrada = buscar_entrada_por_nombre(nombre_entrada)
-    if entrada is None:
-        raise ValueError("Tipo de entrada no válido")
-    return entrada["precio"] * cantidad
-
-def obtener_plazas_totales(nombre_entrada):
-    # Más adelante: consulta a la base de datos
-    return PLAZAS_TOTALES[nombre_entrada]
-
-def plazas_libres(entrada):
-    vendidas = sum(c["cantidad"] for c in COMPRAS if c["nombre_entrada"] == entrada["nombre"])
-    return obtener_plazas_totales(entrada["nombre"]) - vendidas
-
-# ---------- API (JSON) ----------
-@app.get("/api/entradas")
-def obtener_entradas():
-    return ENTRADAS
-
-@app.get("/api/entradas/{id}")
-def obtener_entrada(id: int):
-    entrada = buscar_entrada_por_id(id)
-
-    if entrada is None:
-        raise HTTPException(status_code=404,detail="Entrada no encontrada")
-
-    return entrada
-
-@app.get("/api/compras/{id}")
-def obtener_compra(id: int):
-    compra=buscar_compra_por_id(id)
-
-    if compra is None:
-        raise HTTPException(status_code=404,detail="No se ha realizado compras")
-# 1. GET /salud → {"ok": True, "app": "Muro"}
-
-ENTRADAS = [
-    {"id": 1, "nombre": "Abono general", "descripcion": "Acceso a todos los días del festival.", "precio": 80.0, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General", "estado": "disponible"},
-    {"id": 2, "nombre": "Day Pass", "descripcion": "Acceso a un único día del festival.", "precio": 35.0, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General", "estado": "disponible"},
-    {"id": 3, "nombre": "VIP", "descripcion": "Acceso a todos los días con zona VIP y barra propia.", "precio": 150.0, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General y VIP", "estado": "disponible"},
-    {"id": 4, "nombre": "Abono + parcela", "descripcion": "Abono general más parcela en la zona de acampada.", "precio": 110.0, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General y Acampada", "estado": "disponible"},
-]
-COMPRAS = []
-
-PLAZAS_TOTALES = {
-    "Abono general": 500,
-    "Day Pass": 300,
-    "VIP": 100,
-    "Abono + parcela": 80,
-}
-
-# ---------- PRUEBA (en el Aula; en tu ordenador: python main.py) ----------
 if __name__ == "__main__":
     from aula import Cliente
     c = Cliente(app)
