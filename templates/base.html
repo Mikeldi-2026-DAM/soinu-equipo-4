@@ -1,18 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block titulo %}{% endblock %} · 2.º DAM</title>
-    <link rel="stylesheet" href="../static/soinu.css">
+    <title>{% block titulo %}{% endblock %} · SOINU</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --fondo: #0f0a24; --fondo-degradado: linear-gradient(160deg, #0f0a24 0%, #24104f 55%, #0f0a24 100%); --tarjeta: #1b1340; --texto: #f6f3ff; --suave: #b7aedb; --borde: #35286b; --morado: #7c3aed; --morado-claro: #a78bfa; --naranja: #ff8a3d; --verde: #14d3b0; --error: #ff5d73; --degradado: linear-gradient(135deg, #7c3aed, #ff8a3d); }
+    </style>
+    <link rel="stylesheet" href="/static/soinu.css">
+    <link rel="stylesheet" href="/static/entradas.css">
 </head>
 <body>
     <header>
-        <h2>SOINU</h2>
+        <h2><a href="/">SOINU</a></h2>
         <a href="/">Inicio</a>
-        <a href="/entradas">Entradas</a>
-        <a href="/informacion">Información</a>
-        <a href="/entradas/comprar">Comprar Entradas</a>
+        <a href="/#entradas">Entradas</a>
     </header>
     {% block contenido %}{% endblock %}
 </body>

@@ -5,21 +5,40 @@
 {% block contenido %}
 
 <div class="cuerpo">
-    <h2>Vive la música en su maxima expresión</h2>
+    <h2>Vive la música en su máxima expresión</h2>
     <p>
         Únete a la experiencia del festival más<br/>
         esperado del año.
     </p>
     <div class="imagen">
-        <img src="../static/imagenes/calendario.png">
+        <img src="/static/imagenes/calendario.png">
         <b>15-17 Jun 2027</b>
     </div>
     <div>
-        <img src="../static/imagenes/ubicacion.png">
+        <img src="/static/imagenes/ubicacion.png">
         <b>Ciudad del Sol</b>
     </div>
-    <a href="/entradas" class="boton">Comprar Entradas</a>
+    <a href="/#entradas" class="boton">Comprar Entradas</a>
 </div>
+
+<section class="pagina" id="entradas">
+    <h2>Elige tu entrada</h2>
+    <div class="tarjetas">
+        {% for e in entradas %}
+        <div class="tarjeta">
+            <h3><a href="/entradas/{{ e.id }}">{{ e.nombre }}</a></h3>
+            <p class="precio">{{ e.precio }} €</p>
+            {% if e.estado == "agotado" %}
+                <p class="plazas agotada">Agotada</p>
+            {% else %}
+                <p class="plazas">{{ e.plazas_libres }} plazas libres</p>
+                <a class="boton" href="/entradas/{{ e.id }}">Ver y comprar</a>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
 <footer>
     <div class="contador" id="contador" data-fecha="2027-03-03T00:00:00">
   <span class="titulo">Faltan:</span>
