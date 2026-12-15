@@ -1,10 +1,15 @@
+import re
+from threading import Lock
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,6 +17,13 @@ BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI(title="SOINU Equipo 4")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+
+def formato_fecha(texto):
+    return datetime.fromisoformat(texto).strftime("%d/%m/%Y %H:%M")
+
+
+templates.env.filters["fecha"] = formato_fecha
 
 ENTRADAS = [
     {"id": 1, "nombre": "Abono general", "descripcion": "Acceso a todos los días del festival.", "precio": 80.0, "plazas_totales": 500, "max_por_compra": 6, "fecha_inicio": "2026-09-01", "fecha_fin": "2026-09-15", "zonas_acceso": "General"},
@@ -21,6 +33,7 @@ ENTRADAS = [
 ]
 
 COMPRAS = []
+CERROJO = Lock()  # comprobar plazas y guardar la compra va junto: dos compras a la vez no pueden vender de más
 
 
 def buscar_tipo(tipo_id):
@@ -49,6 +62,46 @@ def con_plazas(entrada):
 
 def calcular_total(entrada, cantidad):
     return round(entrada["precio"] * cantidad, 2)
+
+
+def crear_compra(entrada, fecha, cantidad, nombre, apellido, correo):
+    compra = {
+        "id": siguiente_id(COMPRAS),
+        "tipo_id": entrada["id"],
+        "nombre_entrada": entrada["nombre"],
+        "fecha": fecha,
+        "cantidad": cantidad,
+        "total": calcular_total(entrada, cantidad),
+        "nombre": nombre,
+        "apellido": apellido,
+        "correo": correo,
+        "fecha_compra": datetime.now().isoformat(timespec="seconds"),
+    }
+    COMPRAS.append(compra)
+    return compra
+
+
+def comprobar_compra(entrada, cantidad, fecha, nombre, apellido, correo):
+    if not 2 <= len(nombre) <= 50 or not 2 <= len(apellido) <= 50:
+        return "El nombre y el apellido deben tener entre 2 y 50 caracteres."
+    if len(correo) > 100 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", correo):
+        return "El correo no es válido."
+    if not (cantidad.isascii() and cantidad.isdigit()) or not 1 <= int(cantidad) <= entrada["max_por_compra"]:
+        return f"La cantidad debe ser un número entre 1 y {entrada['max_por_compra']}."
+    if entrada["nombre"] == "Day Pass":
+        try:
+            dia = date.fromisoformat(fecha)
+        except ValueError:
+            return "Elige el día para el Day Pass."
+        if not date.fromisoformat(entrada["fecha_inicio"]) <= dia <= date.fromisoformat(entrada["fecha_fin"]):
+            return "El día elegido debe estar dentro del festival."
+    if int(cantidad) > plazas_libres(entrada):
+        return "No quedan plazas suficientes."
+    return None
+
+
+def pagina_error(request, codigo, mensaje):
+    return templates.TemplateResponse(request, "error.html", {"codigo": codigo, "mensaje": mensaje}, status_code=codigo)
 
 
 class CompraNueva(BaseModel):
@@ -100,22 +153,11 @@ def api_obtener_entrada(entrada_id: int):
 @app.post("/api/compras", status_code=201)
 def api_crear_compra(datos: CompraNueva):
     entrada = buscar_tipo(datos.tipo_id)
-    if datos.cantidad > plazas_libres(entrada):
-        raise HTTPException(status_code=409, detail="No quedan plazas suficientes")
-    compra = {
-        "id": siguiente_id(COMPRAS),
-        "tipo_id": entrada["id"],
-        "nombre_entrada": entrada["nombre"],
-        "fecha": datos.fecha.isoformat() if datos.fecha else None,
-        "cantidad": datos.cantidad,
-        "total": calcular_total(entrada, datos.cantidad),
-        "nombre": datos.nombre,
-        "apellido": datos.apellido,
-        "correo": datos.correo,
-        "fecha_compra": datetime.now().isoformat(timespec="seconds"),
-    }
-    COMPRAS.append(compra)
-    return compra
+    fecha = datos.fecha.isoformat() if datos.fecha and entrada["nombre"] == "Day Pass" else None
+    with CERROJO:
+        if datos.cantidad > plazas_libres(entrada):
+            raise HTTPException(status_code=409, detail="No quedan plazas suficientes")
+        return crear_compra(entrada, fecha, datos.cantidad, datos.nombre, datos.apellido, datos.correo)
 
 
 @app.get("/api/compras/{compra_id}")
@@ -128,7 +170,67 @@ def api_obtener_compra(compra_id: int):
 
 @app.get("/", response_class=HTMLResponse)
 def inicio(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(request, "index.html", {"entradas": [con_plazas(e) for e in ENTRADAS]})
+
+
+@app.get("/entradas/{entrada_id}", response_class=HTMLResponse)
+def pagina_entrada(request: Request, entrada_id: int):
+    entrada = buscar_tipo(entrada_id)
+    if entrada is None:
+        return pagina_error(request, 404, "Esa entrada no existe")
+    return templates.TemplateResponse(request, "entrada.html", {"entrada": con_plazas(entrada)})
+
+
+@app.get("/entradas/{entrada_id}/comprar", response_class=HTMLResponse)
+def formulario_compra(request: Request, entrada_id: int):
+    entrada = buscar_tipo(entrada_id)
+    if entrada is None:
+        return pagina_error(request, 404, "Esa entrada no existe")
+    return templates.TemplateResponse(request, "comprar.html", {"entrada": con_plazas(entrada), "valores": {}})
+
+
+@app.post("/comprar")
+def comprar(request: Request, tipo_id: int = Form(0), fecha: str = Form(""), cantidad: str = Form(""), nombre: str = Form(""), apellido: str = Form(""), correo: str = Form("")):
+    entrada = buscar_tipo(tipo_id)
+    if entrada is None:
+        return pagina_error(request, 404, "Esa entrada no existe")
+    nombre, apellido, correo, cantidad = nombre.strip(), apellido.strip(), correo.strip().lower(), cantidad.strip()
+    with CERROJO:
+        error = comprobar_compra(entrada, cantidad, fecha, nombre, apellido, correo)
+        if not error:
+            compra = crear_compra(entrada, fecha if entrada["nombre"] == "Day Pass" else None, int(cantidad), nombre, apellido, correo)
+    if error:
+        valores = {"fecha": fecha, "cantidad": cantidad, "nombre": nombre, "apellido": apellido, "correo": correo}
+        return templates.TemplateResponse(request, "comprar.html", {"entrada": con_plazas(entrada), "valores": valores, "error": error}, status_code=400)
+    return RedirectResponse(f"/compra/{compra['id']}", status_code=303)
+
+
+@app.get("/compra/{compra_id}", response_class=HTMLResponse)
+def pagina_compra(request: Request, compra_id: int):
+    compra = buscar_compra(compra_id)
+    if compra is None:
+        return pagina_error(request, 404, "Esa compra no existe")
+    return templates.TemplateResponse(request, "compra.html", {"compra": compra})
+
+
+@app.get("/salud")
+def salud():
+    return {"ok": True}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def error_http(request: Request, exc: StarletteHTTPException):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    mensajes = {404: "Esa página no existe", 405: "Método no permitido"}
+    return pagina_error(request, exc.status_code, mensajes.get(exc.status_code, "Algo ha salido mal"))
+
+
+@app.exception_handler(RequestValidationError)
+async def error_validacion(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": jsonable_encoder(exc.errors())}, status_code=422)
+    return pagina_error(request, 400, "Los datos enviados no son válidos")
 
 
 if __name__ == "__main__":
