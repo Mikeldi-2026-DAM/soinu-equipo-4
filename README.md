@@ -22,27 +22,33 @@ Abre <http://127.0.0.1:8000/> y, para probar la API, <http://127.0.0.1:8000/docs
 (Bloque 5.)
 
 
-## Seccion entradas
+# Entradas
 
-Datos de cada tipo
+### Datos de cada tipo
 
--Abono general: id, nombre, descripcion, precio, fecha inicio, fecha fin, zonas de acceso, estado
--Day Pass: id, nombre, descripcion, precio, fecha_validez, zonas de acceso, estado
--Vip: id, nombre, descripcion, precio, fecha inicio, fecha fin, zonas de acceso, estado
--Abono + parcela: id, nombre, descripcion, precio, fecha inicio, fecha fin, zonas de acceso, estado
+- Abono general: id, nombre, descripcion, precio, plazas_totales, plazas_libres, max_por_compra, fecha_inicio, fecha_fin, zonas_acceso, estado
+- Day Pass: id, nombre, descripcion, precio, plazas_totales, plazas_libres, max_por_compra, fecha_validez, zonas_acceso, estado
+- VIP: id, nombre, descripcion, precio, plazas_totales, plazas_libres, max_por_compra, fecha_inicio, fecha_fin, zonas_acceso, estado
+- Abono + parcela: id, nombre, descripcion, precio, plazas_totales, plazas_libres, max_por_compra, fecha_inicio, fecha_fin, zonas_acceso, estado
 
+Campos añadidos y por qué:
 
-Datos de cada compra
+- fecha_inicio / fecha_fin / fecha_validez: los abonos valen varios días y el Day Pass solo uno.
+- zonas_acceso: el VIP y la parcela dan acceso a zonas distintas.
+- estado (disponible / agotado): permite mostrar "Agotada" en la portada y bloquear la compra.
+- max_por_compra: evita que una sola persona acapare las plazas.
 
--Compra: codigo, nombre_entrada, fecha, cantidad total de entradas, total a pagar, nombre, apellido, correo, fecha_compra
+### Datos de cada compra
 
+- Compra: id, tipo_id, cantidad, total, fecha, nombre, apellido, correo
+- No se pide DNI: no es necesario para vender la entrada.
 
-Reglas
+### Reglas
 
--Minimo 1 entrada y maximo 6 entradas por compra
--Si un usuario pide mas entradas que plazas libres no se procesa la compra
--si se agotan las plazas de una entrada el estado cambia a agotado
--se valida la estrucutra de los correos para rechazar dominios inválidos
--aplicar siempre .trim().toLowerCase() antes de validar y guardar, eliminando espacios en blanco accidentales que el usuario haya colado al copiar y pegar.
--el total lo calcula el servidor, no con el precio que lelga del formulario
--en los formularios de compra
+- Mínimo 1 entrada y máximo 6 por compra (o el max_por_compra del tipo, si es menor).
+- Si un usuario pide más entradas que plazas libres, no se procesa la compra: error 409 en la API y mensaje en pantalla en la web. No se descuenta nada.
+- Si se agotan las plazas de un tipo, su estado cambia a agotado.
+- Correo: se aplica .strip().lower() antes de validar y guardar, para eliminar espacios accidentales al copiar y pegar. Debe tener un único @ y un dominio con punto (por ejemplo a@b.com); si no, se rechaza.
+- Nombre y apellido: obligatorios, entre 2 y 80 caracteres.
+- El total lo calcula siempre el servidor (precio × cantidad), nunca con el precio que llega del formulario.
+- El formulario de compra solo envía el id del tipo, la cantidad y los datos del comprador.
