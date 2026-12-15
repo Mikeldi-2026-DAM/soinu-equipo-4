@@ -1,0 +1,36 @@
+* { box-sizing: border-box; margin: 0; font-family: system-ui; }
+
+  .contador {
+    display: flex;                 /* fila */
+    align-items: center;           /* centrado vertical */
+    justify-content: space-around; /* reparte el espacio */
+    background: linear-gradient(90deg, #e9cfe8, #d9b8e0);
+    color: #3b1d4a;
+    padding: 12px 20px;
+    border-radius: 10px;
+  }
+
+  .contador .titulo {
+    font-weight: 700;
+  }
+
+  .contador .bloque {
+    display: flex;
+    flex-direction: column;        /* número arriba, texto abajo */
+    align-items: center;
+    min-width: 70px;
+  }
+
+  .contador .numero {
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .contador .unidad {
+    font-size: 12px;
+  }
+
+  .contador .estrella {
+    font-size: 22px;
+  }

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block titulo %}Soinu{% endblock %}
+
+{% block contenido %}
+
+<div class="cuerpo">
+    <h2>Vive la música en su maxima expresión</h2>
+    <p>
+        Únete a la experiencia del festival más<br/>
+        esperado del año.
+    </p>
+    <div class="imagen">
+        <img src="../static/imagenes/calendario.png">
+        <b>15-17 Jun 2027</b>
+    </div>
+    <div>
+        <img src="../static/imagenes/ubicacion.png">
+        <b>Ciudad del Sol</b>
+    </div>
+    <a href="/entradas" class="boton">Comprar Entradas</a>
+</div>
+<footer>
+    <div class="contador" id="contador" data-fecha="2027-03-03T00:00:00">
+  <span class="titulo">Faltan:</span>
+
+  <div class="bloque">
+    <span class="numero" id="dias">00</span>
+    <span class="unidad">Días</span>
+  </div>
+  <div class="bloque">
+    <span class="numero" id="horas">00</span>
+    <span class="unidad">Horas</span>
+  </div>
+  <div class="bloque">
+    <span class="numero" id="min">00</span>
+    <span class="unidad">Min</span>
+  </div>
+  <div class="bloque">
+    <span class="numero" id="seg">00</span>
+    <span class="unidad">Seg</span>
+  </div>
+
+  <span class="estrella">✦</span>
+</div>
+
+<script>
+  const fechaObjetivo = new Date(document.getElementById("contador").dataset.fecha);
+
+  function dos(n) {
+    return String(n).padStart(2, "0");   // 8 → "08"
+  }
+
+  function actualizar() {
+    let diff = fechaObjetivo - new Date();   // milisegundos que faltan
+
+    if (diff <= 0) {                         // si ya pasó, se queda a cero
+      diff = 0;
+      clearInterval(temporizador);
+    }
+
+    const dias  = Math.floor(diff / (1000 * 60 * 60 * 24));
+    const horas = Math.floor(diff / (1000 * 60 * 60)) % 24;
+    const min   = Math.floor(diff / (1000 * 60)) % 60;
+    const seg   = Math.floor(diff / 1000) % 60;
+
+    document.getElementById("dias").textContent  = dos(dias);
+    document.getElementById("horas").textContent = dos(horas);
+    document.getElementById("min").textContent   = dos(min);
+    document.getElementById("seg").textContent   = dos(seg);
+  }
+
+  actualizar();                                  // pinta ya, sin esperar 1 s
+  const temporizador = setInterval(actualizar, 1000);
+</script>
+</footer>
+
+{% endblock %}

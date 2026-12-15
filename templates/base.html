@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}{% endblock %} · 2.º DAM</title>
+    <link rel="stylesheet" href="../static/soinu.css">
+</head>
+<body>
+    <header>
+        <h2>SOINU</h2>
+        <a href="/">Inicio</a>
+        <a href="/entradas">Entradas</a>
+        <a href="/informacion">Información</a>
+        <a href="/entradas/comprar">Comprar Entradas</a>
+    </header>
+    {% block contenido %}{% endblock %}
+</body>
+</html>
