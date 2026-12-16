@@ -11,12 +11,15 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
+from db import conectar, crear_tablas
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="SOINU Equipo 4")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+crear_tablas()
 
 
 def formato_fecha(texto):
