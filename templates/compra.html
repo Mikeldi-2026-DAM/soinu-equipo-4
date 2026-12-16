@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block titulo %}Compra {{ compra.id }}{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <div class="panel">
+        <h1>¡Compra realizada!</h1>
+        <ul class="datos">
+            <li>Número de compra: {{ compra.id }}</li>
+            <li>Entrada: {{ compra.nombre_entrada }}</li>
+            {% if compra.fecha %}<li>Día: {{ compra.fecha }}</li>{% endif %}
+            <li>Cantidad: {{ compra.cantidad }}</li>
+            <li>Comprador: {{ compra.nombre }} {{ compra.apellido }}</li>
+            <li>Correo: {{ compra.correo }}</li>
+            <li>Fecha de la compra: {{ compra.fecha_compra|fecha }}</li>
+        </ul>
+        <p class="precio">Total: {{ compra.total }} €</p>
+        <a class="boton" href="/">Volver al inicio</a>
+    </div>
+</main>
+{% endblock %}

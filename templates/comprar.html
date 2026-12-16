@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block titulo %}Comprar {{ entrada.nombre }}{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <p><a href="/entradas/{{ entrada.id }}">← Volver</a></p>
+    <div class="panel">
+        <h1>Comprar {{ entrada.nombre }}</h1>
+        <p>{{ entrada.precio }} € por entrada · {{ entrada.plazas_libres }} plazas libres · máximo {{ entrada.max_por_compra }} por compra</p>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <form method="post" action="/comprar" novalidate>
+            <input type="hidden" name="tipo_id" value="{{ entrada.id }}">
+            {% if entrada.nombre == "Day Pass" %}
+            <label for="fecha">Día</label>
+            <input type="date" id="fecha" name="fecha" min="{{ entrada.fecha_inicio }}" max="{{ entrada.fecha_fin }}" value="{{ valores.fecha or '' }}">
+            {% endif %}
+            <label for="cantidad">Cantidad</label>
+            <input type="number" id="cantidad" name="cantidad" value="{{ valores.cantidad or 1 }}">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" name="nombre" value="{{ valores.nombre or '' }}">
+            <label for="apellido">Apellido</label>
+            <input type="text" id="apellido" name="apellido" value="{{ valores.apellido or '' }}">
+            <label for="correo">Correo</label>
+            <input type="text" id="correo" name="correo" value="{{ valores.correo or '' }}">
+            <button class="boton">Comprar</button>
+        </form>
+    </div>
+</main>
+{% endblock %}
