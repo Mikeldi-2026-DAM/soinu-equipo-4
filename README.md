@@ -52,3 +52,23 @@ Campos añadidos y por qué:
 - Nombre y apellido: obligatorios, entre 2 y 80 caracteres.
 - El total lo calcula siempre el servidor (precio × cantidad), nunca con el precio que llega del formulario.
 - El formulario de compra solo envía el id del tipo, la cantidad y los datos del comprador.
+
+# Usuarios
+
+### Datos de cada usuarío
+
+- id, nombre, apellidos, correo, documento (DNI o NIE) y fecha de alta.
+
+### Qué no se puede repetir
+
+- El correo y el documento. Si alguien intenta registrar uno que ya existe, la web le avisa con un código 422.
+- El correo se guarda en minúsculas y el documento en mayúsculas.
+
+### Qué se puede modificar
+
+- Nombre, apellidos, correo y documento (sin repetir los de otro usuario).
+- La fecha de alta no se cambia nunca.
+
+### Qué es una baja
+
+- Borrar la fila del usuario. Se hace con un botón (POST), no con un enlace.
