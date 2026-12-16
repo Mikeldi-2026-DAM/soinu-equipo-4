@@ -100,6 +100,19 @@ def comprobar_compra(entrada, cantidad, fecha, nombre, apellido, correo):
     return None
 
 
+def documento_valido(documento):
+    doc = documento.strip().upper()
+    if re.fullmatch(r"\d{8}[A-Z]", doc):
+        numero = int(doc[:8])
+    elif re.fullmatch(r"[XYZ]\d{7}[A-Z]", doc):
+        numero = int("XYZ".index(doc[0]) * 10**7 + int(doc[1:8]))
+    else:
+        return False
+    return doc[8] == LETRAS[numero % 23]
+
+
+LETRAS = "TRWAGMYFPDXBNJZSQVHLCKE"
+
 def pagina_error(request, codigo, mensaje):
     return templates.TemplateResponse(request, "error.html", {"codigo": codigo, "mensaje": mensaje}, status_code=codigo)
 
