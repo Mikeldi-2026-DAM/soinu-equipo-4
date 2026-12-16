@@ -225,6 +225,12 @@ def pagina_compra(request: Request, compra_id: int):
         return pagina_error(request, 404, "Esa compra no existe")
     return templates.TemplateResponse(request, "compra.html", {"compra": compra})
 
+@app.get("/usuarios", response_class=HTMLResponse)
+def listar_usuarios(request: Request):
+    # TODO: sustituye esto por tu consulta a la BD
+    # Cada usuario con: id, nombre, apellidos, correo, documento
+    usuarios = []
+    return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
 
 @app.get("/salud")
 def salud():
