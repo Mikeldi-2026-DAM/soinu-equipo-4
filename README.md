@@ -61,7 +61,7 @@ Campos añadidos y por qué:
 
 ### Qué no se puede repetir
 
-- El correo y el documento. Si alguien intenta registrar uno que ya existe, la web le avisa con un código 422.
+- El correo y el documento. Si alguien intenta registrar uno que ya existe, la web le avisa con un código 400.
 - El correo se guarda en minúsculas y el documento en mayúsculas.
 
 ### Qué se puede modificar
