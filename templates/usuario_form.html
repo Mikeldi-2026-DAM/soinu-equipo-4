@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <p><a href="/usuarios">← Volver</a></p>
+    <div class="panel">
+        <h1>{{ titulo }}</h1>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <form method="post" action="{{ accion }}">
+            <label for="nombre">Nombre</label>
+            <input type="text" id="nombre" name="nombre" value="{{ usuario.nombre or '' }}" required>
+            <label for="apellidos">Apellidos</label>
+            <input type="text" id="apellidos" name="apellidos" value="{{ usuario.apellidos or '' }}" required>
+            <label for="correo">Correo</label>
+            <input type="text" id="correo" name="correo" value="{{ usuario.correo or '' }}" required>
+            <label for="documento">DNI o NIE</label>
+            <input id="documento" name="documento" data-dni required maxlength="9" value="{{ usuario.documento or '' }}">
+            <button class="boton">Guardar</button>
+        </form>
+    </div>
+</main>
+{% endblock %}

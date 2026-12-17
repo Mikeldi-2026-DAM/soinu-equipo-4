@@ -1,4 +1,5 @@
 import re
+import sqlite3
 from threading import Lock
 from datetime import date, datetime
 from pathlib import Path
@@ -11,12 +12,15 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
+from db import conectar, crear_tablas
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="SOINU Equipo 4")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+crear_tablas()
 
 
 def formato_fecha(texto):
@@ -232,10 +236,112 @@ def listar_usuarios(request: Request):
     usuarios = []
     return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
 
+@app.get("/usuarios", response_class=HTMLResponse)
+def lista_usuarios(request: Request):
+    with conectar() as con:
+        usuarios = con.execute("SELECT * FROM usuarios").fetchall()
+    return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
+
+
+def comprobar_usuario(nombre, apellidos, correo, documento):
+    if not nombre or not apellidos:
+        return "El nombre y los apellidos son obligatorios."
+    if len(correo) > 100 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", correo):
+        return "El correo no es válido."
+    if not documento_valido(documento):
+        return "El DNI o NIE no es válido."
+    return None
+
+
+@app.get("/usuarios/nuevo", response_class=HTMLResponse)
+def formulario_alta(request: Request):
+    return templates.TemplateResponse(request, "usuario_form.html", {"usuario": {}, "titulo": "Alta de usuario", "accion": "/usuarios/nuevo"})
+
+
+@app.post("/usuarios/nuevo")
+def alta_usuario(request: Request, nombre: str = Form(""), apellidos: str = Form(""), correo: str = Form(""), documento: str = Form("")):
+    nombre, apellidos = nombre.strip(), apellidos.strip()
+    correo, documento = correo.strip().lower(), documento.strip().upper()
+    error = comprobar_usuario(nombre, apellidos, correo, documento)
+    if not error:
+        try:
+            with conectar() as con:
+                cur = con.execute(
+                    "INSERT INTO usuarios (nombre, apellidos, correo, documento, fecha_alta) VALUES (?, ?, ?, ?, ?)",
+                    (nombre, apellidos, correo, documento, datetime.now().isoformat(timespec="seconds")),
+                )
+            return RedirectResponse(f"/usuarios/{cur.lastrowid}", status_code=303)
+        except sqlite3.IntegrityError:
+            error = "Ya existe un usuario con ese correo o documento."
+    usuario = {"nombre": nombre, "apellidos": apellidos, "correo": correo, "documento": documento}
+    return templates.TemplateResponse(request, "usuario_form.html", {"usuario": usuario, "error": error, "titulo": "Alta de usuario", "accion": "/usuarios/nuevo"}, status_code=400)
+
+
+
+@app.get("/usuarios/{usuario_id}", response_class=HTMLResponse)
+def ficha_usuario(request: Request, usuario_id: int):
+    with conectar() as con:
+        usuario = con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+    if usuario is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return templates.TemplateResponse(request, "usuario.html", {"usuario": usuario})
+
+
 @app.get("/salud")
 def salud():
     return {"ok": True}
 
+def buscar_usuario(usuario_id):
+    with conectar() as con:
+        return con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+
+
+def formulario_edicion(request, usuario, usuario_id, error=None, codigo=200):
+    contexto = {"usuario": usuario, "titulo": "Modificar usuario", "accion": f"/usuarios/{usuario_id}/editar"}
+    if error:
+        contexto["error"] = error
+    return templates.TemplateResponse(request, "usuario_form.html", contexto, status_code=codigo)
+
+
+@app.get("/usuarios/{usuario_id}/editar", response_class=HTMLResponse)
+def formulario_editar(request: Request, usuario_id: int):
+    usuario = buscar_usuario(usuario_id)
+    if usuario is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return formulario_edicion(request, usuario, usuario_id)
+
+
+@app.post("/usuarios/{usuario_id}/editar")
+def editar_usuario(request: Request, usuario_id: int, nombre: str = Form(""), apellidos: str = Form(""), correo: str = Form(""), documento: str = Form("")):
+    if buscar_usuario(usuario_id) is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    nombre, apellidos = nombre.strip(), apellidos.strip()
+    correo, documento = correo.strip().lower(), documento.strip().upper()
+    error = comprobar_usuario(nombre, apellidos, correo, documento)
+    if not error:
+        try:
+            with conectar() as con:
+                # la fecha de alta no se toca nunca
+                cur = con.execute(
+                    "UPDATE usuarios SET nombre = ?, apellidos = ?, correo = ?, documento = ? WHERE id = ?",
+                    (nombre, apellidos, correo, documento, usuario_id),
+                )
+            if cur.rowcount == 0:
+                return pagina_error(request, 404, "Usuario no encontrado")
+            return RedirectResponse(f"/usuarios/{usuario_id}", status_code=303)
+        except sqlite3.IntegrityError:
+            error = "Ya existe otro usuario con ese correo o documento."
+    usuario = {"nombre": nombre, "apellidos": apellidos, "correo": correo, "documento": documento}
+    return formulario_edicion(request, usuario, usuario_id, error, 400)
+
+
+@app.post("/usuarios/{usuario_id}/borrar")
+def borrar_usuario(request: Request, usuario_id: int):
+    with conectar() as con:
+        cur = con.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
+    if cur.rowcount == 0:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return RedirectResponse("/usuarios", status_code=303)
 
 @app.exception_handler(StarletteHTTPException)
 async def error_http(request: Request, exc: StarletteHTTPException):

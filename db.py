@@ -1,27 +1,24 @@
-from pathlib import Path
 import sqlite3
 
-BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "soinu.db"
+ARCHIVO = "soinu.db"
 
 
 def conectar():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+    con = sqlite3.connect(ARCHIVO)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    return con
 
 
 def crear_tablas():
-    with conectar() as conn:
-        conn.execute(
-            """
+    with conectar() as con:
+        con.execute("""
             CREATE TABLE IF NOT EXISTS usuarios (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                nombre TEXT NOT NULL,
-                apellidos TEXT NOT NULL,
-                correo TEXT NOT NULL UNIQUE,
-                documento TEXT NOT NULL UNIQUE,
-                fecha_alta TEXT NOT NULL
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre      TEXT NOT NULL,
+                apellidos   TEXT NOT NULL,
+                correo      TEXT NOT NULL UNIQUE,
+                documento   TEXT NOT NULL UNIQUE,
+                fecha_alta  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
             )
-            """
-        )
+        """)

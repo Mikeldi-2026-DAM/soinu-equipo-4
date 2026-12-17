@@ -4,27 +4,23 @@
 
 {% block contenido %}
 <main class="pagina">
-    <p><a href="/">← Volver al inicio</a></p>
+    <h1>Usuarios</h1>
+    <p><a class="boton" href="/usuarios/nuevo">Nuevo usuario</a></p>
     <div class="panel">
-        <h1>Usuarios</h1>
-        <p><a class="boton" href="/usuarios/nuevo">Nuevo usuario</a></p>
-
-        {% if usuarios %}
         <ul class="datos">
             {% for u in usuarios %}
             <li>
-                <strong><a href="/usuarios/{{ u.id }}">{{ u.nombre }} {{ u.apellidos }}</a></strong>
+                <a href="/usuarios/{{ u.id }}">{{ u.nombre }} {{ u.apellidos }}</a>
                 · {{ u.correo }} · {{ u.documento }}
                 · <a href="/usuarios/{{ u.id }}/editar">Editar</a>
-                · <form method="post" action="/usuarios/{{ u.id }}/borrar" style="display:inline;">
-                    <button type="submit">Dar de baja</button>
+                <form method="post" action="/usuarios/{{ u.id }}/borrar" style="display:inline">
+                    <button class="boton">Dar de baja</button>
                 </form>
             </li>
+            {% else %}
+            <li>Todavía no hay usuarios.</li>
             {% endfor %}
         </ul>
-        {% else %}
-        <p>No hay usuarios registrados.</p>
-        {% endif %}
     </div>
 </main>
 {% endblock %}
