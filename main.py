@@ -1,4 +1,5 @@
 import re
+import sqlite3
 from threading import Lock
 from datetime import date, datetime
 from pathlib import Path
@@ -11,12 +12,15 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, Field, field_validator, model_validator
+from db import conectar, crear_tablas
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="SOINU Equipo 4")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+
+crear_tablas()
 
 
 def formato_fecha(texto):
@@ -224,6 +228,57 @@ def pagina_compra(request: Request, compra_id: int):
     if compra is None:
         return pagina_error(request, 404, "Esa compra no existe")
     return templates.TemplateResponse(request, "compra.html", {"compra": compra})
+
+
+@app.get("/usuarios", response_class=HTMLResponse)
+def lista_usuarios(request: Request):
+    with conectar() as con:
+        usuarios = con.execute("SELECT * FROM usuarios").fetchall()
+    return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
+
+
+def comprobar_usuario(nombre, apellidos, correo, documento):
+    if not nombre or not apellidos:
+        return "El nombre y los apellidos son obligatorios."
+    if len(correo) > 100 or not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", correo):
+        return "El correo no es válido."
+    if not documento_valido(documento):
+        return "El DNI o NIE no es válido."
+    return None
+
+
+@app.get("/usuarios/nuevo", response_class=HTMLResponse)
+def formulario_alta(request: Request):
+    return templates.TemplateResponse(request, "usuario_form.html", {"usuario": {}, "titulo": "Alta de usuario", "accion": "/usuarios/nuevo"})
+
+
+@app.post("/usuarios/nuevo")
+def alta_usuario(request: Request, nombre: str = Form(""), apellidos: str = Form(""), correo: str = Form(""), documento: str = Form("")):
+    nombre, apellidos = nombre.strip(), apellidos.strip()
+    correo, documento = correo.strip().lower(), documento.strip().upper()
+    error = comprobar_usuario(nombre, apellidos, correo, documento)
+    if not error:
+        try:
+            with conectar() as con:
+                cur = con.execute(
+                    "INSERT INTO usuarios (nombre, apellidos, correo, documento, fecha_alta) VALUES (?, ?, ?, ?, ?)",
+                    (nombre, apellidos, correo, documento, datetime.now().isoformat(timespec="seconds")),
+                )
+            return RedirectResponse(f"/usuarios/{cur.lastrowid}", status_code=303)
+        except sqlite3.IntegrityError:
+            error = "Ya existe un usuario con ese correo o documento."
+    usuario = {"nombre": nombre, "apellidos": apellidos, "correo": correo, "documento": documento}
+    return templates.TemplateResponse(request, "usuario_form.html", {"usuario": usuario, "error": error, "titulo": "Alta de usuario", "accion": "/usuarios/nuevo"}, status_code=400)
+
+
+
+@app.get("/usuarios/{usuario_id}", response_class=HTMLResponse)
+def ficha_usuario(request: Request, usuario_id: int):
+    with conectar() as con:
+        usuario = con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+    if usuario is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return templates.TemplateResponse(request, "usuario.html", {"usuario": usuario})
 
 
 @app.get("/salud")
