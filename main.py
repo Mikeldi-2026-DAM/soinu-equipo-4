@@ -235,13 +235,6 @@ def lista_usuarios(request: Request):
         usuarios = con.execute("SELECT * FROM usuarios").fetchall()
     return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
 
-@app.get("/usuarios", response_class=HTMLResponse)
-def lista_usuarios(request: Request):
-    with conectar() as con:
-        usuarios = con.execute("SELECT * FROM usuarios").fetchall()
-    return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
-
-
 def comprobar_usuario(nombre, apellidos, correo, documento):
     if not nombre or not apellidos:
         return "El nombre y los apellidos son obligatorios."
