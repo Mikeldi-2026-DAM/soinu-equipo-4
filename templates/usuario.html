@@ -4,6 +4,7 @@
 
 {% block contenido %}
 <main class="pagina">
+    <p><a href="/usuarios">← Volver</a></p>
     <div class="panel">
         <h1>{{ usuario.nombre }} {{ usuario.apellidos }}</h1>
         <ul class="datos">
@@ -12,6 +13,10 @@
             <li>Documento: {{ usuario.documento }}</li>
             <li>Fecha de alta: {{ usuario.fecha_alta }}</li>
         </ul>
+        <p><a class="boton" href="/usuarios/{{ usuario.id }}/editar">Editar</a></p>
+        <form method="post" action="/usuarios/{{ usuario.id }}/borrar">
+            <button class="boton">Dar de baja</button>
+        </form>
     </div>
 </main>
 {% endblock %}
