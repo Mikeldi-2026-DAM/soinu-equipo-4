@@ -230,10 +230,9 @@ def pagina_compra(request: Request, compra_id: int):
     return templates.TemplateResponse(request, "compra.html", {"compra": compra})
 
 @app.get("/usuarios", response_class=HTMLResponse)
-def listar_usuarios(request: Request):
-    # TODO: sustituye esto por tu consulta a la BD
-    # Cada usuario con: id, nombre, apellidos, correo, documento
-    usuarios = []
+def lista_usuarios(request: Request):
+    with conectar() as con:
+        usuarios = con.execute("SELECT * FROM usuarios").fetchall()
     return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
 
 @app.get("/usuarios", response_class=HTMLResponse)
