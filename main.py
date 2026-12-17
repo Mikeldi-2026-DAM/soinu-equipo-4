@@ -229,6 +229,22 @@ def pagina_compra(request: Request, compra_id: int):
     return templates.TemplateResponse(request, "compra.html", {"compra": compra})
 
 
+@app.get("/usuarios", response_class=HTMLResponse)
+def lista_usuarios(request: Request):
+    with conectar() as con:
+        usuarios = con.execute("SELECT * FROM usuarios").fetchall()
+    return templates.TemplateResponse(request, "usuarios.html", {"usuarios": usuarios})
+
+
+@app.get("/usuarios/{usuario_id}", response_class=HTMLResponse)
+def ficha_usuario(request: Request, usuario_id: int):
+    with conectar() as con:
+        usuario = con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+    if usuario is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return templates.TemplateResponse(request, "usuario.html", {"usuario": usuario})
+
+
 @app.get("/salud")
 def salud():
     return {"ok": True}

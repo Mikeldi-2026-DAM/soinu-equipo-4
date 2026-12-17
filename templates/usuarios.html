@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block titulo %}Usuarios{% endblock %}
+
+{% block contenido %}
+<main class="pagina">
+    <h1>Usuarios</h1>
+    <div class="panel">
+        <ul class="datos">
+            {% for u in usuarios %}
+            <li>
+                <a href="/usuarios/{{ u.id }}">{{ u.nombre }} {{ u.apellidos }}</a>
+                · {{ u.correo }} · {{ u.documento }}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</main>
+{% endblock %}
