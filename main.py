@@ -285,6 +285,57 @@ def ficha_usuario(request: Request, usuario_id: int):
 def salud():
     return {"ok": True}
 
+def buscar_usuario(usuario_id):
+    with conectar() as con:
+        return con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+
+
+def formulario_edicion(request, usuario, usuario_id, error=None, codigo=200):
+    contexto = {"usuario": usuario, "titulo": "Modificar usuario", "accion": f"/usuarios/{usuario_id}/editar"}
+    if error:
+        contexto["error"] = error
+    return templates.TemplateResponse(request, "usuario_form.html", contexto, status_code=codigo)
+
+
+@app.get("/usuarios/{usuario_id}/editar", response_class=HTMLResponse)
+def formulario_editar(request: Request, usuario_id: int):
+    usuario = buscar_usuario(usuario_id)
+    if usuario is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return formulario_edicion(request, usuario, usuario_id)
+
+
+@app.post("/usuarios/{usuario_id}/editar")
+def editar_usuario(request: Request, usuario_id: int, nombre: str = Form(""), apellidos: str = Form(""), correo: str = Form(""), documento: str = Form("")):
+    if buscar_usuario(usuario_id) is None:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    nombre, apellidos = nombre.strip(), apellidos.strip()
+    correo, documento = correo.strip().lower(), documento.strip().upper()
+    error = comprobar_usuario(nombre, apellidos, correo, documento)
+    if not error:
+        try:
+            with conectar() as con:
+                # la fecha de alta no se toca nunca
+                cur = con.execute(
+                    "UPDATE usuarios SET nombre = ?, apellidos = ?, correo = ?, documento = ? WHERE id = ?",
+                    (nombre, apellidos, correo, documento, usuario_id),
+                )
+            if cur.rowcount == 0:
+                return pagina_error(request, 404, "Usuario no encontrado")
+            return RedirectResponse(f"/usuarios/{usuario_id}", status_code=303)
+        except sqlite3.IntegrityError:
+            error = "Ya existe otro usuario con ese correo o documento."
+    usuario = {"nombre": nombre, "apellidos": apellidos, "correo": correo, "documento": documento}
+    return formulario_edicion(request, usuario, usuario_id, error, 400)
+
+
+@app.post("/usuarios/{usuario_id}/borrar")
+def borrar_usuario(request: Request, usuario_id: int):
+    with conectar() as con:
+        cur = con.execute("DELETE FROM usuarios WHERE id = ?", (usuario_id,))
+    if cur.rowcount == 0:
+        return pagina_error(request, 404, "Usuario no encontrado")
+    return RedirectResponse("/usuarios", status_code=303)
 
 @app.exception_handler(StarletteHTTPException)
 async def error_http(request: Request, exc: StarletteHTTPException):
