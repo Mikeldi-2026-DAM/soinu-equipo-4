@@ -9,9 +9,9 @@
         <h1>{{ titulo }}</h1>
         {% if error %}<p class="error">{{ error }}</p>{% endif %}
         <form method="post" action="{{ accion }}">
-            <label>Nombre</label>
+            <label for="nombre">Nombre</label>
             <input type="text" id="nombre" name="nombre" value="{{ usuario.nombre or '' }}" required>
-            <label>Apellidos</label>
+            <label for="apellidos">Apellidos</label>
             <input type="text" id="apellidos" name="apellidos" value="{{ usuario.apellidos or '' }}" required>
             <label for="correo">Correo</label>
             <input type="text" id="correo" name="correo" value="{{ usuario.correo or '' }}" required>

@@ -12,7 +12,13 @@
             <li>
                 <a href="/usuarios/{{ u.id }}">{{ u.nombre }} {{ u.apellidos }}</a>
                 · {{ u.correo }} · {{ u.documento }}
+                · <a href="/usuarios/{{ u.id }}/editar">Editar</a>
+                <form method="post" action="/usuarios/{{ u.id }}/borrar" style="display:inline">
+                    <button class="boton">Dar de baja</button>
+                </form>
             </li>
+            {% else %}
+            <li>Todavía no hay usuarios.</li>
             {% endfor %}
         </ul>
     </div>
